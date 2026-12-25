@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<forms xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <systemform>
+    <formid>{891fd875-d2cd-5069-bd7c-5d5eec7d1832}</formid>
+    <IntroducedVersion>1.1.0.0</IntroducedVersion>
+    <FormPresentation>1</FormPresentation>
+    <FormActivationState>1</FormActivationState>
+    <form>
+      <tabs>
+        <tab verticallayout="true" id="{37ba903c-2766-5632-8d0e-95226980444d}" IsUserDefined="1">
+          <labels><label description="明細" languagecode="1041" /></labels>
+          <columns>
+            <column width="100%">
+              <sections>
+                <section name="sec_detail" id="{38a47d43-90d1-5c02-8a08-570e88eaedc3}" IsUserDefined="0" locklevel="0" showlabel="true" showbar="false" columns="1" labelwidth="115">
+                  <labels><label description="明細" languagecode="1041" /></labels>
+                  <rows>
+                    <row>
+                      <cell id="{16778e3e-b62f-579c-a653-8eb2d6b3670e}" locklevel="0" colspan="1" rowspan="1">
+                        <labels><label description="Number" languagecode="1041" /></labels>
+                        <control id="ya_number" classid="{C6D124CA-7EDA-4A60-AEA9-7FB8D318B68F}" datafieldname="ya_number" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{bb58050e-65bc-5085-a8f4-4733f4d05f8c}" locklevel="0" colspan="1" rowspan="1">
+                        <labels><label description="Summary" languagecode="1041" /></labels>
+                        <control id="ya_summary" classid="{4273EDBD-AC1D-40D3-9FB2-095C621B552D}" datafieldname="ya_summary" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{e7d33f3b-a3cd-553c-bc7e-01842a26ec29}" locklevel="0" colspan="1" rowspan="1">
+                        <labels><label description="Notes" languagecode="1041" /></labels>
+                        <control id="ya_notes" classid="{4273EDBD-AC1D-40D3-9FB2-095C621B552D}" datafieldname="ya_notes" disabled="false" />
+                      </cell>
+                    </row>
+                    <row>
+                      <cell id="{98fee0a7-9708-5956-9d8e-9d5ce174997c}" locklevel="0" colspan="1" rowspan="1">
+                        <labels><label description="Report" languagecode="1041" /></labels>
+                        <control id="ya_report" classid="{270BD3DB-D9AF-4782-9025-509E298DEC0A}" datafieldname="ya_report" disabled="false" />
+                      </cell>
+                    </row>
+                  </rows>
+                </section>
+              </sections>
+            </column>
+          </columns>
+        </tab>
+      </tabs>
+      <formLibraries>
+        <Library name="ya_shida_form.js" libraryUniqueId="{a269161b-8ee6-568e-95e2-cc7d0cad65ff}" />
+      </formLibraries>
+      <events>
+        <event name="onload" application="false" active="false">
+          <Handlers>
+            <Handler functionName="ShidaForm.onDetailLoad" libraryName="ya_shida_form.js" handlerUniqueId="{0a617d82-0af4-5e72-bbd9-f0bb82465972}" enabled="true" parameters="" passExecutionContext="true" />
+          </Handlers>
+        </event>
+      </events>
+    </form>
+    <IsCustomizable>1</IsCustomizable>
+    <CanBeDeleted>1</CanBeDeleted>
+    <LocalizedNames>
+      <LocalizedName description="明細の追加" languagecode="1041" />
+    </LocalizedNames>
+  </systemform>
+</forms>
