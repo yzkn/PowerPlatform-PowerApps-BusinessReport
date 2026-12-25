@@ -1,0 +1,123 @@
+/* 作業報告書（Report）と明細（ReportDetail）のフォーム */
+var ShidaForm = window.ShidaForm || {};
+(function () {
+    'use strict';
+    const VIEW = 'WebResource_signature';
+    const DRAFT = 100000000;
+    const CONFIRMED = 100000002;
+    const LOCKED = ['ya_to', 'ya_honorifictitle', 'ya_location', 'ya_startdate', 'ya_enddate', 'ya_notes', 'ya_reportstatus', 'ya_confirmedby', 'ya_confirmedon'];
+
+    const today = function () {
+        const now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    };
+    const dateText = function (date) {
+        return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+    };
+    const recordId = function (form) { return form.data.entity.getId().replace(/[{}]/g, ''); };
+
+    // getContentWindow() は、中の HTML を読み込み終える前に返ることがあるので、準備ができるまで待つ
+    const openView = async function (form) {
+        const control = form.getControl(VIEW);
+        for (let i = 0; control && i < 150; i++) {
+            const view = await control.getContentWindow();
+            if (view && view.shidaSignature) { return view; }
+            await new Promise(function (resolve) { window.setTimeout(resolve, 100); });
+        }
+        return null;
+    };
+
+    // Web API で直接更新する。画像の列はフォームの列として書き込めないため。4 つの列をまとめて更新し、途中の状態を残さない
+    const update = async function (form, values) {
+        if (form.data.entity.getIsDirty()) { await form.data.save(); }
+        await Xrm.WebApi.updateRecord('ya_report', recordId(form), values);
+        await form.data.refresh(false);
+    };
+
+    const show = async function (form, page) {
+        const id = recordId(form);
+        let row = {};
+        if (id) { row = await Xrm.WebApi.retrieveRecord('ya_report', id, '?$select=ya_reportstatus,ya_signature'); }
+        const confirmed = row.ya_reportstatus === CONFIRMED;
+        LOCKED.forEach(function (name) { form.getControl(name).setDisabled(confirmed); });
+        if (confirmed) {
+            form.ui.setFormNotification('確認済みの報告書です。明細を含めて、内容を変更しないでください。変更するときは、先に [確認を取り消す] を選択してください。', 'INFO', 'confirmed');
+        } else {
+            form.ui.clearFormNotification('confirmed');
+        }
+        if (!page.view) { return; }
+        let image = null;
+        if (row.ya_signature) {
+            // 列の値は縮小した画像なので、元の大きさの画像を読む。無いとき（204）は縮小した画像を使う
+            const url = Xrm.Utility.getGlobalContext().getClientUrl() + '/api/data/v9.2/ya_reports(' + id + ')/ya_signature?size=full';
+            const response = await fetch(url, { headers: { Accept: 'application/json' } });
+            image = response.status === 200 ? (await response.json()).value : row.ya_signature;
+        }
+        page.view.shidaSignature.show({ saved: Boolean(id), confirmed: confirmed, image: image });
+    };
+
+    const bindView = async function (form, page) {
+        const view = await openView(form);
+        if (!view) { return; }
+        page.view = view;
+        view.shidaSignature.connect({
+            sign: async function (image) {
+                const by = form.getAttribute('ya_confirmedby').getValue();
+                if (!by || !by.trim()) {
+                    form.getControl('ya_confirmedby').setFocus();
+                    throw new Error('ConfirmedBy に、確認した人の名前を入力してください。');
+                }
+                const on = form.getAttribute('ya_confirmedon').getValue() || today();
+                await update(form, { ya_reportstatus: CONFIRMED, ya_confirmedon: dateText(on), ya_signature: image });
+                return true;
+            },
+            undo: async function () {
+                const answer = await Xrm.Navigation.openConfirmDialog({ title: '確認の取り消し', text: '保存したサインと ConfirmedOn を削除し、ReportStatus を「下書き」に戻します。サインは元に戻せません。', confirmButtonLabel: '取り消す', cancelButtonLabel: 'キャンセル' });
+                if (!answer.confirmed) { return false; }
+                await update(form, { ya_reportstatus: DRAFT, ya_confirmedon: null, ya_signature: null });
+                return true;
+            }
+        });
+        view.addEventListener('pagehide', function () {
+            page.view = null;
+            bindView(form, page).catch(console.error);
+        }, { once: true });
+        await show(form, page);
+    };
+
+    const onStatusChange = function (form) {
+        const confirmed = form.getAttribute('ya_reportstatus').getValue() === CONFIRMED;
+        const on = form.getAttribute('ya_confirmedon');
+        form.getAttribute('ya_confirmedby').setRequiredLevel(confirmed ? 'required' : 'none');
+        if (confirmed && !on.getValue()) { on.setValue(today()); }
+    };
+
+    ShidaForm.onReportLoad = function (executionContext) {
+        const form = executionContext.getFormContext();
+        const page = { view: null };
+        const again = function () { show(form, page).catch(console.error); };
+        form.getAttribute('ya_reportstatus').addOnChange(function () { onStatusChange(form); });
+        form.data.entity.addOnPostSave(function () { window.setTimeout(again, 0); });
+        form.data.addOnLoad(again);
+        again();
+        bindView(form, page).catch(console.error);
+    };
+
+    // 明細の番号: 新規のとき、同じ報告書の最大の番号に 1 を足す
+    ShidaForm.onDetailLoad = async function (executionContext) {
+        const form = executionContext.getFormContext();
+        const report = form.getAttribute('ya_report');
+        const number = form.getAttribute('ya_number');
+        const fill = async function () {
+            const parent = report.getValue();
+            if (!parent || number.getValue() !== null) { return; }
+            const id = parent[0].id.replace(/[{}]/g, '');
+            const found = await Xrm.WebApi.retrieveMultipleRecords('ya_reportdetail', '?$select=ya_number&$filter=_ya_report_value eq ' + id + ' and ya_number ne null&$orderby=ya_number desc&$top=1');
+            // 読み込みの間に利用者が入力した番号は、上書きしない
+            if (number.getValue() === null) { number.setValue((found.entities.length ? found.entities[0].ya_number : 0) + 1); }
+        };
+        if (form.ui.getFormType() !== 1) { return; }
+        report.addOnChange(function () { fill().catch(console.error); });
+        await fill();
+    };
+}());
